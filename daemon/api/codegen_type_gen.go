@@ -4231,6 +4231,12 @@ type LogGrep = string
 // LogLines defines model for LogLines.
 type LogLines = int
 
+// LogSince defines model for LogSince.
+type LogSince = string
+
+// LogUntil defines model for LogUntil.
+type LogUntil = string
+
 // NodeOptional defines model for NodeOptional.
 type NodeOptional = string
 
@@ -6045,7 +6051,9 @@ type GetInstanceContainerLogParams struct {
 	// Follow follow the logs
 	Follow *LogFollow `form:"follow,omitempty" json:"follow,omitempty"`
 
-	// Lines report this number of past last log entries
+	// Lines Report this number of past last log entries, 50 by default. With
+	// since or until, the last entries of their window, every entry of it
+	// by default.
 	Lines *LogLines `form:"lines,omitempty" json:"lines,omitempty"`
 }
 
@@ -6117,8 +6125,24 @@ type GetInstanceLogsParams struct {
 	// Follow follow the logs
 	Follow *LogFollow `form:"follow,omitempty" json:"follow,omitempty"`
 
-	// Lines report this number of past last log entries
+	// Lines Report this number of past last log entries, 50 by default. With
+	// since or until, the last entries of their window, every entry of it
+	// by default.
 	Lines *LogLines `form:"lines,omitempty" json:"lines,omitempty"`
+
+	// Since Report the log entries logged since this time: a systemd.time(7)
+	// timestamp, given as it is to the --since= of journalctl, so the
+	// values its journalctl takes on the node, as "-1h", "1h ago",
+	// "yesterday", "2012-10-30 18:17:16" or "@1395716396". The node
+	// resolves it with its clock and its time zone. A value journalctl
+	// refuses is answered 400 with its message. A daemon of a version not
+	// knowing it ignores it, and answers its last entries.
+	Since *LogSince `form:"since,omitempty" json:"since,omitempty"`
+
+	// Until Report the log entries logged until this time: a systemd.time(7)
+	// timestamp, given as it is to the --until= of journalctl, as since
+	// is. Refused with follow, which journalctl would ignore it with.
+	Until *LogUntil `form:"until,omitempty" json:"until,omitempty"`
 }
 
 // GetInstanceResourceFileParams defines parameters for GetInstanceResourceFile.
@@ -6167,8 +6191,24 @@ type GetNodeLogsParams struct {
 	// Follow follow the logs
 	Follow *LogFollow `form:"follow,omitempty" json:"follow,omitempty"`
 
-	// Lines report this number of past last log entries
+	// Lines Report this number of past last log entries, 50 by default. With
+	// since or until, the last entries of their window, every entry of it
+	// by default.
 	Lines *LogLines `form:"lines,omitempty" json:"lines,omitempty"`
+
+	// Since Report the log entries logged since this time: a systemd.time(7)
+	// timestamp, given as it is to the --since= of journalctl, so the
+	// values its journalctl takes on the node, as "-1h", "1h ago",
+	// "yesterday", "2012-10-30 18:17:16" or "@1395716396". The node
+	// resolves it with its clock and its time zone. A value journalctl
+	// refuses is answered 400 with its message. A daemon of a version not
+	// knowing it ignores it, and answers its last entries.
+	Since *LogSince `form:"since,omitempty" json:"since,omitempty"`
+
+	// Until Report the log entries logged until this time: a systemd.time(7)
+	// timestamp, given as it is to the --until= of journalctl, as since
+	// is. Refused with follow, which journalctl would ignore it with.
+	Until *LogUntil `form:"until,omitempty" json:"until,omitempty"`
 
 	// Paths list of object paths to send logs for
 	Paths *Paths `form:"paths,omitempty" json:"paths,omitempty"`

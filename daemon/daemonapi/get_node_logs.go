@@ -111,26 +111,14 @@ func (a *DaemonAPI) getLocalNodeLogs(ctx echo.Context, params api.GetNodeLogsPar
 	}
 
 	stream := streamlog.NewStream()
-	var follow bool
-	if params.Follow != nil {
-		follow = *params.Follow
-	}
-	lines := 50
-	if params.Lines != nil {
-		lines = *params.Lines
-	}
-	streamConfig := streamlog.StreamConfig{
-		Follow:  follow,
-		Lines:   lines,
-		Matches: matches,
-		Grep:    params.Grep,
-	}
-	if err := stream.Start(streamConfig); errors.Is(err, streamlog.ErrGrepUnsupported) {
-		// The read asks journalctl for a filter it can not apply: the
-		// client is told, rather than answered no line.
-		return JSONProblemf(ctx, http.StatusNotImplemented, "Grep unsupported", "%s: %s", a.localhost, err)
-	} else if err != nil {
-		return JSONProblemf(ctx, http.StatusInternalServerError, http.StatusText(http.StatusInternalServerError), "%s", err)
+	streamConfig := logStreamConfig(params, matches)
+	if err := stream.Start(streamConfig); err != nil {
+		// Refused before anything is sent: the client is told why,
+		// rather than answered no line. The node is named, the same
+		// time being taken by the journalctl of one node and refused by
+		// the one of another.
+		status, title := logStartErrorStatus(err)
+		return JSONProblemf(ctx, status, title, "%s: %s", a.localhost, err)
 	}
 	defer func() {
 		if err := stream.Stop(); err != nil {
@@ -242,4 +230,45 @@ func filtersFromPaths(paths naming.Paths) (filters []string) {
 		filters = append(filters, "OBJ_PATH="+path.String())
 	}
 	return
+}
+
+// logStreamConfig returns the journal read of the log request params.
+//
+// The last 50 entries are read by default. With since or until, every entry
+// of their window, or the last lines of it when lines is given.
+func logStreamConfig(params api.GetNodeLogsParams, matches []string) streamlog.StreamConfig {
+	c := streamlog.StreamConfig{
+		Matches: matches,
+		Grep:    params.Grep,
+	}
+	if params.Follow != nil {
+		c.Follow = *params.Follow
+	}
+	if params.Since != nil {
+		c.Since = *params.Since
+	}
+	if params.Until != nil {
+		c.Until = *params.Until
+	}
+	switch {
+	case params.Lines != nil:
+		c.Lines = *params.Lines
+	case c.Since == "" && c.Until == "":
+		c.Lines = 50
+	}
+	return c
+}
+
+// logStartErrorStatus returns the http status and title of the error of a
+// journal read refused as it starts.
+func logStartErrorStatus(err error) (int, string) {
+	switch {
+	case errors.Is(err, streamlog.ErrGrepUnsupported):
+		// The read asks journalctl for a filter it can not apply.
+		return http.StatusNotImplemented, "Grep unsupported"
+	case errors.Is(err, streamlog.ErrTimeSpec), errors.Is(err, streamlog.ErrFollowUntil):
+		return http.StatusBadRequest, "Invalid parameter"
+	default:
+		return http.StatusInternalServerError, http.StatusText(http.StatusInternalServerError)
+	}
 }

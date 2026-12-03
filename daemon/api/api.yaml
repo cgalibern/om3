@@ -5606,6 +5606,8 @@ paths:
         - $ref: '#/components/parameters/LogGrep'
         - $ref: '#/components/parameters/LogFollow'
         - $ref: '#/components/parameters/LogLines'
+        - $ref: '#/components/parameters/LogSince'
+        - $ref: '#/components/parameters/LogUntil'
       responses:
         200:
           description: OK
@@ -6226,6 +6228,8 @@ paths:
         - $ref: '#/components/parameters/LogGrep'
         - $ref: '#/components/parameters/LogFollow'
         - $ref: '#/components/parameters/LogLines'
+        - $ref: '#/components/parameters/LogSince'
+        - $ref: '#/components/parameters/LogUntil'
         - $ref: '#/components/parameters/Paths'
       responses:
         200:
@@ -6234,6 +6238,8 @@ paths:
             text/event-stream:
               schema:
                 $ref: '#/components/schemas/LogList'
+        400:
+          $ref: '#/components/responses/400'
         401:
           $ref: '#/components/responses/401'
         403:
@@ -14755,9 +14761,38 @@ components:
     LogLines:
       name: lines
       in: query
-      description: report this number of past last log entries
+      description: |
+        Report this number of past last log entries, 50 by default. With
+        since or until, the last entries of their window, every entry of it
+        by default.
       schema:
         type: integer
+
+    LogSince:
+      name: since
+      in: query
+      description: |
+        Report the log entries logged since this time: a systemd.time(7)
+        timestamp, given as it is to the --since= of journalctl, so the
+        values its journalctl takes on the node, as "-1h", "1h ago",
+        "yesterday", "2012-10-30 18:17:16" or "@1395716396". The node
+        resolves it with its clock and its time zone. A value journalctl
+        refuses is answered 400 with its message. A daemon of a version not
+        knowing it ignores it, and answers its last entries.
+      schema:
+        type: string
+      example: -1h
+
+    LogUntil:
+      name: until
+      in: query
+      description: |
+        Report the log entries logged until this time: a systemd.time(7)
+        timestamp, given as it is to the --until= of journalctl, as since
+        is. Refused with follow, which journalctl would ignore it with.
+      schema:
+        type: string
+      example: now
 
     inQueryNamespaceOptional:
       name: namespace
