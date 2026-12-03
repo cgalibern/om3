@@ -47,12 +47,10 @@ func (t *CmdObjectLogs) local(selStr string) error {
 		matches = append(matches, "OBJ_PATH="+path.String())
 	}
 	stream := streamlog.NewStream()
-	streamConfig := streamlog.StreamConfig{
-		Follow:  t.Follow,
-		Lines:   t.Lines,
-		Matches: matches,
-		Grep:    t.Grep,
+	if err := t.Validate(); err != nil {
+		return err
 	}
+	streamConfig := t.StreamConfig(matches)
 	if err := stream.Start(streamConfig); err != nil {
 		return err
 	}
@@ -79,12 +77,8 @@ func (t *CmdObjectLogs) asCommonCmd() *commoncmd.CmdObjectLogs {
 			Output:         t.Output,
 			ObjectSelector: t.ObjectSelector,
 		},
-		OptsLogs: commoncmd.OptsLogs{
-			Follow: t.Follow,
-			Lines:  t.Lines,
-			Filter: t.Filter,
-			Grep:   t.Grep,
-		},
+		// Whole, an option added later not to be lost on the way.
+		OptsLogs:     t.OptsLogs,
 		NodeSelector: t.NodeSelector,
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -62,9 +63,38 @@ func FlagsAsync(flags *pflag.FlagSet, p *OptsAsync) {
 
 func FlagsLogs(flags *pflag.FlagSet, p *OptsLogs) {
 	flags.BoolVarP(&p.Follow, "follow", "f", false, "follow the log feed")
-	flags.IntVar(&p.Lines, "lines", 50, "report the last n log entries")
+	p.Lines = 50
+	flags.Var(linesValue{p: p}, "lines", "report the last n log entries, all of them with --since or --until unless given")
 	flags.StringArrayVar(&p.Filter, "filter", []string{}, "report only log entries matching labels (OBJ_PATH=test/svc/svc1)")
 	p.Grep = flags.String("grep", "", "report only log entries matching message patterns")
+	flags.StringVar(&p.Since, "since", "", `report the log entries logged since this time, a systemd.time(7) timestamp as journalctl takes it ("-1h", "1h ago", "yesterday", "2012-10-30 18:17:16", "@1395716396"), resolved by each node with its clock and time zone`)
+	flags.StringVar(&p.Until, "until", "", "report the log entries logged until this time, a timestamp as --since, not with --follow")
+}
+
+// linesValue is the --lines value, recording it was set.
+type linesValue struct {
+	p *OptsLogs
+}
+
+func (v linesValue) String() string {
+	if v.p == nil {
+		return ""
+	}
+	return strconv.Itoa(v.p.Lines)
+}
+
+func (v linesValue) Set(s string) error {
+	n, err := strconv.Atoi(s)
+	if err != nil {
+		return err
+	}
+	v.p.Lines = n
+	v.p.LinesSet = true
+	return nil
+}
+
+func (v linesValue) Type() string {
+	return "int"
 }
 
 func FlagsLock(flags *pflag.FlagSet, p *OptsLock) {

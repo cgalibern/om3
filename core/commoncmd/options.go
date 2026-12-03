@@ -1,6 +1,11 @@
 package commoncmd
 
-import "time"
+import (
+	"fmt"
+	"time"
+
+	"github.com/opensvc/om3/v3/core/streamlog"
+)
 
 type (
 	// OptsAsync contains options accepted by all actions having an orchestration
@@ -18,6 +23,16 @@ type (
 		Lines  int
 		Filter []string
 		Grep   *string
+
+		// LinesSet says --lines was given: with --since or --until, the
+		// last lines of their window are read then, every entry of it
+		// otherwise.
+		LinesSet bool
+
+		// Since and Until bound the entries read to a window: systemd
+		// timestamps, as the journalctl of each node takes them.
+		Since string
+		Until string
 	}
 
 	// OptsResourceSelector contains options needed to initialize a
@@ -90,3 +105,62 @@ type (
 		DownTo string // Deprecated
 	}
 )
+
+// bounded says the logs read are a window of time.
+func (t OptsLogs) bounded() bool {
+	return t.Since != "" || t.Until != ""
+}
+
+// Validate refuses --until with --follow: journalctl -f ignores it, and
+// would follow past it.
+func (t OptsLogs) Validate() error {
+	if t.Follow && t.Until != "" {
+		return fmt.Errorf("--until can not be used with --follow")
+	}
+	return nil
+}
+
+// LinesParam returns the lines of the log request: nil with --since or
+// --until and no --lines, for the whole window to be read.
+func (t OptsLogs) LinesParam() *int {
+	if t.bounded() && !t.LinesSet {
+		return nil
+	}
+	n := t.Lines
+	return &n
+}
+
+// SinceParam returns the since of the log request, nil when unset.
+func (t OptsLogs) SinceParam() *string {
+	if t.Since == "" {
+		return nil
+	}
+	s := t.Since
+	return &s
+}
+
+// UntilParam returns the until of the log request, nil when unset.
+func (t OptsLogs) UntilParam() *string {
+	if t.Until == "" {
+		return nil
+	}
+	s := t.Until
+	return &s
+}
+
+// StreamConfig returns the journal read of the options with matches, for the
+// commands reading the journal of the local node.
+func (t OptsLogs) StreamConfig(matches []string) streamlog.StreamConfig {
+	c := streamlog.StreamConfig{
+		Follow:  t.Follow,
+		Lines:   t.Lines,
+		Matches: matches,
+		Grep:    t.Grep,
+		Since:   t.Since,
+		Until:   t.Until,
+	}
+	if t.bounded() && !t.LinesSet {
+		c.Lines = 0
+	}
+	return c
+}
